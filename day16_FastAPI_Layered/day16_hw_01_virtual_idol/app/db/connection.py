@@ -40,6 +40,29 @@ def initialize_database() -> None:
                 starts_at TEXT NOT NULL,
                 UNIQUE (idol_number, starts_at)
             );
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password_salt TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                nickname TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('fan', 'manager'))
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(user_id),
+                expires_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS memories (
+                memory_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(user_id),
+                idol_number INTEGER NOT NULL REFERENCES idols(idol_number),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
