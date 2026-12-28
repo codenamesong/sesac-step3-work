@@ -1,6 +1,17 @@
 import sqlite3
 
 
+def create_memory(
+    connection: sqlite3.Connection, user_id: int, idol_id: int,
+    content: str, created_at: str,
+) -> None:
+    connection.execute(
+        "INSERT INTO memories (user_id, idol_number, content, created_at) VALUES (?, ?, ?, ?)",
+        (user_id, idol_id, content, created_at),
+    )
+    connection.commit()
+
+
 def list_memories(
     connection: sqlite3.Connection, user_id: int, idol_id: int
 ) -> list[sqlite3.Row]:

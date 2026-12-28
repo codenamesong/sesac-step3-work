@@ -63,6 +63,26 @@ def initialize_database() -> None:
                 content TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS posts (
+                post_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                idol_number INTEGER NOT NULL REFERENCES idols(idol_number),
+                user_id INTEGER NOT NULL REFERENCES users(user_id),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS comments (
+                comment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL REFERENCES posts(post_id),
+                author_type TEXT NOT NULL CHECK (author_type IN ('fan', 'idol')),
+                user_id INTEGER REFERENCES users(user_id),
+                recipient_user_id INTEGER REFERENCES users(user_id),
+                content TEXT NOT NULL,
+                photo_url TEXT,
+                parent_comment_id INTEGER REFERENCES comments(comment_id),
+                created_at TEXT NOT NULL
+            );
             """
         )
 

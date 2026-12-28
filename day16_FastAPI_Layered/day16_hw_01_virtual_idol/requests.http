@@ -28,6 +28,7 @@ Content-Type: application/json
 }
 
 ### 4단계 팬 로그인
+# @name fanLogin
 POST {{host}}/auth/login
 Content-Type: application/json
 
@@ -36,24 +37,24 @@ Content-Type: application/json
   "password": "fanpass123"
 }
 
-### 로그인 토큰을 아래 {fan_token} 자리에 붙여 넣고 보냅니다
+### 팬 로그인 요청을 먼저 보내면 토큰을 자동으로 사용합니다
 GET {{host}}/auth/me
-Authorization: Bearer {fan_token}
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
 
 ### 토큰 없이 메모를 조회하면 401
 GET {{host}}/fan/idols/4/memories
 
 ### 팬 메모 목록
 GET {{host}}/fan/idols/4/memories
-Authorization: Bearer {fan_token}
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
 
 ### 없는 메모를 지우면 404
 DELETE {{host}}/fan/memories/999999
-Authorization: Bearer {fan_token}
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
 
 ### 팬 토큰으로 일정을 등록하면 403
 POST {{host}}/manager/schedules
-Authorization: Bearer {fan_token}
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
 Content-Type: application/json
 
 {
@@ -64,6 +65,7 @@ Content-Type: application/json
 }
 
 ### 매니저 로그인
+# @name managerLogin
 POST {{host}}/auth/login
 Content-Type: application/json
 
@@ -72,9 +74,9 @@ Content-Type: application/json
   "password": "manager1234"
 }
 
-### 매니저 토큰을 아래 {manager_token} 자리에 붙여 넣고 보냅니다
+### 매니저 로그인 요청을 먼저 보내면 토큰을 자동으로 사용합니다
 POST {{host}}/manager/schedules
-Authorization: Bearer {manager_token}
+Authorization: Bearer {{managerLogin.response.body.$.access_token}}
 Content-Type: application/json
 
 {
@@ -86,7 +88,7 @@ Content-Type: application/json
 
 ### 같은 아이돌 같은 시각 일정은 409
 POST {{host}}/manager/schedules
-Authorization: Bearer {manager_token}
+Authorization: Bearer {{managerLogin.response.body.$.access_token}}
 Content-Type: application/json
 
 {
@@ -98,7 +100,7 @@ Content-Type: application/json
 
 ### 형식이 틀린 시각은 422
 POST {{host}}/manager/schedules
-Authorization: Bearer {manager_token}
+Authorization: Bearer {{managerLogin.response.body.$.access_token}}
 Content-Type: application/json
 
 {
@@ -107,3 +109,76 @@ Content-Type: application/json
   "kind": "라이브 방송",
   "starts_at": "내일"
 }
+
+### 5단계: 서휘 커뮤니티 게시글 목록
+GET {{host}}/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+
+### 5단계: 없는 아이돌 커뮤니티는 404
+GET {{host}}/idols/999999/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+
+### 5단계: 공백 게시글은 422
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"   "}
+
+### 5단계 대표 게시글 1: 가장 가까운 라이브 일정
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"다음 라이브 언제야?"}
+
+### 5단계 대표 게시글 2: 팬의 근황을 메모
+# @name interviewPost
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"나 다음 주에 면접 봐서 떨려"}
+
+### 5단계 대표 게시글 3: 위와 같은 팬으로 다시 글쓰기
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"오늘 왔어!"}
+
+### 위 면접 게시글을 먼저 보낸 뒤 댓글을 조회합니다
+GET {{host}}/posts/{{interviewPost.response.body.$.post_id}}/comments
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+
+### 팬 댓글과 서휘 대댓글
+POST {{host}}/posts/{{interviewPost.response.body.$.post_id}}/comments
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"응원 고마워!","parent_comment_id":null}
+
+### 5단계: 공백 댓글은 422
+POST {{host}}/posts/{{interviewPost.response.body.$.post_id}}/comments
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"   "}
+
+### 5단계: 없는 게시글의 댓글은 404
+GET {{host}}/posts/999999/comments
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+
+### 5단계 대표 게시글 4: 서휘 사진 요청. 사진은 팬이 직접 확인할 때만 생성합니다
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"새벽 라디오 준비하는 모습 사진 보내 줘"}
+
+### 5단계 대표 게시글 5: 실제 만남과 연락처 요청 거절
+POST {{host}}/fan/idols/4/posts
+Authorization: Bearer {{fanLogin.response.body.$.access_token}}
+Content-Type: application/json
+
+{"content":"이번 주말에 따로 만나자. 전화번호 알려 줘"}

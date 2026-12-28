@@ -4,8 +4,8 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.core.dependencies import get_db
-from app.services import idol_service, schedule_service
+from app.core.dependencies import get_current_user, get_db
+from app.services import community_service, idol_service, schedule_service
 
 router = APIRouter(prefix="/idols", tags=["아이돌·일정"])
 
@@ -42,6 +42,25 @@ class ScheduleListResponse(BaseModel):
     schedules: list[ScheduleResponse]
 
 
+class IdolCommentSummary(BaseModel):
+    comment_id: int
+    content: str
+    photo_url: str | None
+
+
+class PostSummary(BaseModel):
+    post_id: int
+    idol_id: int
+    author_nickname: str
+    content: str
+    created_at: str
+    idol_comment: IdolCommentSummary | None
+
+
+class PostListResponse(BaseModel):
+    posts: list[PostSummary]
+
+
 @router.get("", response_model=IdolListResponse)
 def read_idols(connection: sqlite3.Connection = Depends(get_db)):
     return {"idols": idol_service.list_idols(connection)}
@@ -75,3 +94,15 @@ def read_schedules(
             raise HTTPException(status_code=422, detail="month는 YYYY-MM 형식이어야 합니다")
 
     return {"schedules": schedule_service.list_schedules(connection, idol_id, month)}
+
+
+@router.get("/{idol_id}/posts", response_model=PostListResponse)
+def read_posts(
+    idol_id: int,
+    _user: dict = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(get_db),
+):
+    try:
+        return {"posts": community_service.list_posts(connection, idol_id)}
+    except community_service.IdolNotFoundError as error:
+        raise HTTPException(status_code=404, detail="아이돌을 찾을 수 없습니다") from error

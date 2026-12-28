@@ -1,0 +1,151 @@
+import sqlite3
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.agents.idol_agent import IdolContext, make_reply
+from app.db import comments as comment_db
+from app.db import idols as idol_db
+from app.db import memories as memory_db
+from app.db import posts as post_db
+
+KOREA = ZoneInfo("Asia/Seoul")
+
+
+class IdolNotFoundError(Exception):
+    pass
+
+
+class PostNotFoundError(Exception):
+    pass
+
+
+class ParentCommentNotFoundError(Exception):
+    pass
+
+
+def now_text() -> str:
+    return datetime.now(KOREA).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def idol_context(connection: sqlite3.Connection, idol_id: int, user: dict) -> IdolContext:
+    idol = idol_db.get_idol(connection, idol_id)
+    if idol is None:
+        raise IdolNotFoundError
+    memories = [row["content"] for row in memory_db.list_memories(
+        connection, user["user_id"], idol_id
+    )]
+    return IdolContext(idol_id, user["user_id"], dict(idol), user["nickname"], memories)
+
+
+def list_posts(connection: sqlite3.Connection, idol_id: int) -> list[dict]:
+    if idol_db.get_idol(connection, idol_id) is None:
+        raise IdolNotFoundError
+    return [
+        {
+            "post_id": row["post_id"],
+            "idol_id": row["idol_id"],
+            "author_nickname": row["author_nickname"],
+            "content": row["content"],
+            "created_at": row["created_at"],
+            "idol_comment": (
+                {"comment_id": row["comment_id"], "content": row["idol_content"],
+                 "photo_url": row["photo_url"]}
+                if row["comment_id"] is not None else None
+            ),
+        }
+        for row in post_db.list_posts(connection, idol_id)
+    ]
+
+
+def create_post(
+    connection: sqlite3.Connection, idol_id: int, user: dict, content: str, agent,
+) -> dict:
+    context = idol_context(connection, idol_id, user)
+    reply = make_reply(agent, context, content)
+    if not reply:
+        raise RuntimeError("아이돌 답글이 비어 있습니다")
+    created_at = now_text()
+    try:
+        post_id = post_db.create_post(
+            connection, idol_id, user["user_id"], content, created_at
+        )
+        comment_id = comment_db.create_comment(
+            connection, post_id, "idol", None, user["user_id"],
+            reply, context.photo_url, None, created_at,
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return {
+        "post_id": post_id, "idol_id": idol_id,
+        "author_nickname": user["nickname"], "content": content,
+        "idol_comment": {"comment_id": comment_id, "content": reply,
+                         "photo_url": context.photo_url},
+        "idol_comment_count": 1,
+    }
+
+
+def list_comments(connection: sqlite3.Connection, post_id: int) -> list[dict]:
+    if post_db.get_post(connection, post_id) is None:
+        raise PostNotFoundError
+    return [dict(row) for row in comment_db.list_comments(connection, post_id)]
+
+
+def create_comment(
+    connection: sqlite3.Connection, post_id: int, user: dict,
+    content: str, parent_comment_id: int | None, agent,
+) -> dict:
+    post = post_db.get_post(connection, post_id)
+    if post is None:
+        raise PostNotFoundError
+    if parent_comment_id is not None:
+        parent = comment_db.get_comment(connection, parent_comment_id)
+        if parent is None or parent["post_id"] != post_id:
+            raise ParentCommentNotFoundError
+
+    count = comment_db.count_idol_comments(connection, post_id)
+    context = None
+    reply = None
+    if count < 5:
+        context = idol_context(connection, post["idol_id"], user)
+        reply = make_reply(
+            agent, context,
+            f"게시글: {post['content']}\n팬 {user['nickname']}의 댓글: {content}",
+        )
+        if not reply:
+            raise RuntimeError("아이돌 답글이 비어 있습니다")
+
+    created_at = now_text()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        count = comment_db.count_idol_comments(connection, post_id)
+        comment_id = comment_db.create_comment(
+            connection, post_id, "fan", user["user_id"], None,
+            content, None, parent_comment_id, created_at,
+        )
+        idol_reply = None
+        if count < 5 and reply is not None and context is not None:
+            reply_id = comment_db.create_comment(
+                connection, post_id, "idol", None, user["user_id"],
+                reply, context.photo_url, comment_id, created_at,
+            )
+            idol_reply = {
+                "comment_id": reply_id, "author_type": "idol",
+                "author_name": context.idol["name"], "content": reply,
+                "photo_url": context.photo_url, "parent_comment_id": comment_id,
+            }
+            count += 1
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return {
+        "comment": {
+            "comment_id": comment_id, "post_id": post_id,
+            "author_type": "fan", "author_name": user["nickname"],
+            "content": content, "parent_comment_id": parent_comment_id,
+        },
+        "idol_reply": idol_reply,
+        "idol_comment_count": count,
+    }

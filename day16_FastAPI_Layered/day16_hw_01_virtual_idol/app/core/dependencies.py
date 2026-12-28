@@ -49,3 +49,9 @@ def require_manager(user: dict = Depends(get_current_user)) -> dict:
     if user["role"] != "manager":
         raise HTTPException(status_code=403, detail="매니저 권한이 필요합니다")
     return user
+
+
+def require_fan(user: dict = Depends(get_current_user)) -> dict:
+    if user["role"] != "fan":
+        raise HTTPException(status_code=403, detail="팬 권한이 필요합니다")
+    return user
