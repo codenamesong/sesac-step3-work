@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>버추얼 아이돌 챗봇 API 명세 초안</title>
+  <style>
+    :root { color-scheme: light; --ink:#202635; --muted:#667085; --line:#e4e7ec; --bg:#f5f7fb; --card:#fff; --accent:#5b5bd6; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui,"Malgun Gothic",sans-serif; }
+    header { padding:42px max(24px,calc((100vw - 1120px)/2)); background:#171a2a; color:#fff; }
+    header p { margin:8px 0 0; color:#c7c9d7; }
+    main { max-width:1120px; margin:auto; padding:24px; }
+    nav { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; gap:8px; padding:12px 0; background:var(--bg); }
+    nav a { border:1px solid var(--line); border-radius:999px; background:white; color:var(--ink); padding:7px 13px; text-decoration:none; font-size:13px; }
+    nav a:hover { border-color:var(--accent); color:var(--accent); }
+    section { scroll-margin-top:70px; margin:28px 0 40px; }
+    h1 { margin:0; font-size:30px; } h2 { margin:0 0 8px; font-size:23px; }
+    .intro,.note { color:var(--muted); }
+    .card { margin:16px 0; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--card); box-shadow:0 3px 12px #18223008; }
+    .route { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+    .method { display:inline-block; min-width:62px; padding:3px 10px; border-radius:7px; color:white; text-align:center; font-size:12px; font-weight:800; }
+    .get { background:#16855b; } .post { background:#3567c8; } .delete { background:#c44848; }
+    code,pre { font-family:ui-monospace,Consolas,monospace; }
+    .path { font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+    .meta { color:var(--muted); font-size:13px; }
+    .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+    h3 { margin:16px 0 6px; font-size:14px; }
+    pre { margin:7px 0; padding:12px; overflow:auto; border-radius:9px; background:#f2f4f7; font-size:12px; line-height:1.5; }
+    ul { margin:6px 0; padding-left:20px; }
+    .status { display:flex; flex-wrap:wrap; gap:7px; }
+    .status span { padding:3px 9px; border:1px solid var(--line); border-radius:999px; font-size:12px; }
+    .status b { color:var(--accent); }
+    .reason { padding:16px 20px; border-left:4px solid var(--accent); border-radius:8px; background:white; }
+    @media(max-width:600px) { header { padding:30px 20px; } main { padding:16px; } h1 { font-size:24px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>버추얼 아이돌 챗봇 API 명세 초안</h1>
+    <p>팬이 아이돌별 커뮤니티에 글을 쓰고, 해당 아이돌 AI가 댓글로 답하는 서비스의 API 명세 초안입니다.</p>
+  </header>
+  <main>
+    <nav aria-label="라우터 바로가기">
+      <a href="#idols">아이돌·일정 조회</a>
+      <a href="#auth">인증</a>
+      <a href="#fan">팬 커뮤니티</a>
+      <a href="#manager">매니저 기능</a>
+      <a href="#design">설계 이유와 확인할 점</a>
+    </nav>
+
+    <section id="idols">
+      <h2>아이돌·일정 조회</h2><p class="intro">누구나 볼 수 있는 아이돌 프로필과 일정을 다룹니다.</p>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/idols</code></div>
+        <div class="meta">하는 일: 아이돌 목록 보기 · 쓰는 사람: 누구나 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p>값 없음</p></div><div><h3>응답 예시</h3><pre>{
+  "idols": [
+    {"idol_id": 4, "name": "서휘", "image_url": "/profiles/my_idol.png"}
+  ]
+}</pre></div></div>
+        <div class="status"><span><b>200</b> 목록 반환</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/idols/{idol_id}</code></div>
+        <div class="meta">하는 일: 아이돌 한 명의 프로필과 사진 주소 보기 · 쓰는 사람: 누구나 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p><code>idol_id</code>: 경로 값, 정수</p></div><div><h3>응답 예시</h3><pre>{
+  "idol_id": 4,
+  "name": "서휘",
+  "age": 22,
+  "personality": "자기 관리에 철저하고 자신감 있지만, 팬의 작은 말도 잘 기억하는 다정한 성격",
+  "speaking_style": "부드럽고 차분한 반말. 가끔 짧게 장난을 건넨다",
+  "world": "비주얼 센터",
+  "look": "흑발과 검은 눈동자, 흰 피부, 은색 피어싱, 모자 없는 검정 제복",
+  "likes": ["팬"],
+  "catchphrase": "우리 오래오래 함께하자.",
+  "image_url": "/profiles/my_idol.png"
+}</pre></div></div>
+        <div class="status"><span><b>200</b> 프로필 반환</span><span><b>404</b> 없는 아이돌</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/idols/{idol_id}/schedules?month=2027-01</code></div>
+        <div class="meta">하는 일: 아이돌 일정 목록 보기 · 쓰는 사람: 누구나 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><ul><li><code>idol_id</code>: 경로 값, 정수</li><li><code>month</code>: 쿼리 값, 선택, <code>YYYY-MM</code>. 생략하면 모든 일정</li></ul></div><div><h3>응답 예시</h3><pre>{
+  "schedules": [
+    {"schedule_id": 4, "title": "온라인 팬미팅", "kind": "팬미팅", "starts_at": "2027-01-09T19:00"}
+  ]
+}</pre></div></div>
+        <div class="status"><span><b>200</b> 일정 반환</span><span><b>404</b> 없는 아이돌</span><span><b>422</b> 형식이 틀린 달</span></div>
+      </article>
+    </section>
+
+    <section id="auth">
+      <h2>인증</h2><p class="intro">가입, 로그인, 로그인한 회원 정보입니다. 회원 역할은 팬 또는 매니저입니다.</p>
+      <article class="card">
+        <div class="route"><span class="method post">POST</span><code class="path">/auth/signup</code></div>
+        <div class="meta">하는 일: 팬 가입 · 쓰는 사람: 누구나 · 성공: 201 Created</div>
+        <div class="cols"><div><h3>요청 예시</h3><pre>{"username":"fan01", "password":"secret123", "nickname":"별빛"}</pre></div><div><h3>응답 예시</h3><pre>{"user_id":1, "nickname":"별빛", "role":"fan"}</pre></div></div>
+        <div class="status"><span><b>201</b> 가입 완료</span><span><b>409</b> 이미 있는 아이디</span><span><b>422</b> 빈 값</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method post">POST</span><code class="path">/auth/login</code></div>
+        <div class="meta">하는 일: 로그인하고 토큰 받기 · 쓰는 사람: 누구나 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청 예시</h3><pre>{"username":"fan01", "password":"secret123"}</pre></div><div><h3>응답 예시</h3><pre>{"access_token":"발급된 토큰", "token_type":"bearer"}</pre></div></div>
+        <div class="status"><span><b>200</b> 로그인 완료</span><span><b>401</b> 아이디 또는 비밀번호가 틀림</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/auth/me</code></div>
+        <div class="meta">하는 일: 내 닉네임과 역할 보기 · 쓰는 사람: 로그인한 회원 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p><code>Authorization: Bearer {token}</code> 헤더</p></div><div><h3>응답 예시</h3><pre>{"user_id":1, "nickname":"별빛", "role":"fan"}</pre></div></div>
+        <div class="status"><span><b>200</b> 회원 정보 반환</span><span><b>401</b> 토큰이 없거나 틀리거나 만료됨</span></div>
+      </article>
+    </section>
+
+    <section id="fan">
+      <h2>팬 커뮤니티</h2><p class="intro">첫 화면에서 아이돌을 고르면 해당 아이돌의 커뮤니티가 열립니다. 로그인한 팬이 글을 쓰면 그 아이돌 AI가 댓글로 답합니다. 팬도 댓글과 대댓글을 쓸 수 있습니다.</p>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/idols/{idol_id}/posts</code></div>
+        <div class="meta">하는 일: 고른 아이돌 커뮤니티의 게시글 보기 · 쓰는 사람: 로그인한 회원 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p><code>Authorization: Bearer {token}</code> 헤더와 경로 값 <code>idol_id</code></p></div><div><h3>응답 예시</h3><pre>{
+  "posts": [
+            {"post_id":1, "idol_id":4, "author_nickname":"별빛", "content":"오늘 무대 정말 멋졌어!", "created_at":"2026-12-28T10:00:00", "idol_comment":{"comment_id":2, "content":"와줘서 고마워. 오래 기억할게!", "photo_url":null}}
+  ]
+}</pre></div></div>
+        <div class="status"><span><b>200</b> 게시글 반환, 없으면 빈 목록</span><span><b>401</b> 인증 실패</span><span><b>404</b> 없는 아이돌</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method post">POST</span><code class="path">/fan/idols/{idol_id}/posts</code></div>
+        <div class="meta">하는 일: 팬 게시글 작성, 해당 아이돌 AI가 댓글로 답하기 · 쓰는 사람: 로그인한 팬 · 성공: 201 Created</div>
+        <div class="cols"><div><h3>요청 예시</h3><p><code>Authorization: Bearer {token}</code></p><pre>{"content":"오늘 무대 정말 멋졌어!"}</pre></div><div><h3>응답 예시</h3><pre>{
+  "post_id":1,
+  "idol_id":4,
+  "author_nickname":"별빛",
+  "content":"오늘 무대 정말 멋졌어!",
+          "idol_comment":{"comment_id":2, "content":"와줘서 고마워. 오래 기억할게!", "photo_url":null},
+          "idol_comment_count":1
+}</pre></div></div>
+        <div class="status"><span><b>201</b> 게시글과 아이돌 댓글 생성</span><span><b>401</b> 인증 실패</span><span><b>404</b> 없는 아이돌</span><span><b>422</b> 비었거나 공백만 있는 글</span></div>
+        <p class="note">아이돌 댓글의 <code>photo_url</code>은 사진 요청이 없으면 <code>null</code>이고, 팬이 사진을 요청하면 생성한 사진 주소를 별도 값으로 반환합니다. 팬의 게시글에 사진을 첨부하는 기능은 아닙니다.</p>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/posts/{post_id}/comments</code></div>
+        <div class="meta">하는 일: 게시글의 아이돌 댓글과 팬 댓글·대댓글 보기 · 쓰는 사람: 로그인한 회원 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p><code>Authorization: Bearer {token}</code> 헤더와 경로 값 <code>post_id</code></p></div><div><h3>응답 예시</h3><pre>{"comments":[
+          {"comment_id":2, "author_type":"idol", "author_name":"서휘", "content":"와줘서 고마워. 오래 기억할게!", "photo_url":null, "parent_comment_id":null},
+  {"comment_id":3, "author_type":"fan", "author_name":"별빛", "content":"다음 무대도 기다릴게!", "parent_comment_id":null},
+  {"comment_id":4, "author_type":"fan", "author_name":"달빛", "content":"나도 같이 기다릴게!", "parent_comment_id":3}
+]}</pre></div></div>
+        <div class="status"><span><b>200</b> 댓글 반환, 없으면 빈 목록</span><span><b>401</b> 인증 실패</span><span><b>404</b> 없는 게시글</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method post">POST</span><code class="path">/posts/{post_id}/comments</code></div>
+        <div class="meta">하는 일: 팬 댓글 또는 대댓글 작성, 아이돌 AI가 해당 팬 댓글에 대댓글로 답하기 · 쓰는 사람: 로그인한 팬 · 성공: 201 Created</div>
+        <div class="cols"><div><h3>요청 예시</h3><p><code>Authorization: Bearer {token}</code></p><pre>{"content":"나도 같이 기다릴게!", "parent_comment_id":3}</pre><p><code>parent_comment_id</code>를 생략하거나 <code>null</code>이면 일반 댓글, 댓글 ID를 넣으면 대댓글입니다.</p></div><div><h3>응답 예시</h3><pre>{
+  "comment":{"comment_id":4, "post_id":1, "author_type":"fan", "author_name":"달빛", "content":"나도 같이 기다릴게!", "parent_comment_id":3},
+  "idol_reply":{"comment_id":5, "author_type":"idol", "author_name":"서휘", "content":"두 사람 다 와주면 더 힘날 것 같아!", "photo_url":null, "parent_comment_id":4},
+  "idol_comment_count":2
+}</pre></div></div>
+        <div class="status"><span><b>201</b> 댓글 작성</span><span><b>401</b> 인증 실패</span><span><b>404</b> 게시글 또는 부모 댓글 없음</span><span><b>422</b> 비었거나 공백만 있는 댓글</span></div>
+        <p class="note">게시글마다 아이돌 AI 댓글은 최대 5개입니다. 게시글 생성 때 달린 첫 댓글도 5개에 포함됩니다. 한도에 도달한 뒤에도 팬 댓글은 저장되며 <code>idol_reply</code>는 <code>null</code>입니다.</p>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method get">GET</span><code class="path">/fan/idols/{idol_id}/memories</code></div>
+        <div class="meta">하는 일: 해당 아이돌이 나에 대해 기억한 메모 보기 · 쓰는 사람: 로그인한 팬 · 성공: 200 OK</div>
+        <div class="cols"><div><h3>요청</h3><p><code>Authorization: Bearer {token}</code> 헤더</p></div><div><h3>응답 예시</h3><pre>{"memories":[{"memory_id":7, "content":"별빛 팬은 12월 28일 시험을 봤다", "created_at":"2026-12-28T10:00:00"}]}</pre></div></div>
+        <div class="status"><span><b>200</b> 메모 반환, 없으면 빈 목록</span><span><b>401</b> 인증 실패</span></div>
+      </article>
+      <article class="card">
+        <div class="route"><span class="method delete">DELETE</span><code class="path">/fan/memories/{memory_id}</code></div>
+        <div class="meta">하는 일: 내 메모 지우기 · 쓰는 사람: 로그인한 팬 · 성공: 204 No Content</div>
+        <div class="cols"><div><h3>요청</h3><p><code>Authorization: Bearer {token}</code> 헤더와 경로 값 <code>memory_id</code></p></div><div><h3>응답</h3><p>성공하면 응답 본문 없음</p></div></div>
+        <div class="status"><span><b>204</b> 삭제 완료</span><span><b>401</b> 인증 실패</span><span><b>404</b> 메모가 없거나 다른 팬의 메모</span></div>
+      </article>
+    </section>
+
+    <section id="manager">
+      <h2>매니저 기능</h2><p class="intro">매니저만 일정을 등록할 수 있습니다. 로그인 토큰이 필요합니다.</p>
+      <article class="card">
+        <div class="route"><span class="method post">POST</span><code class="path">/manager/schedules</code></div>
+        <div class="meta">하는 일: 일정 등록 · 쓰는 사람: 매니저 · 성공: 201 Created</div>
+        <div class="cols"><div><h3>요청 예시</h3><p><code>Authorization: Bearer {manager_token}</code></p><pre>{"idol_id":4, "title":"서휘 라이브", "kind":"라이브 방송", "starts_at":"2027-01-30T20:00"}</pre></div><div><h3>응답 예시</h3><pre>{"schedule_id":9, "idol_id":4, "title":"서휘 라이브", "kind":"라이브 방송", "starts_at":"2027-01-30T20:00"}</pre></div></div>
+        <div class="status"><span><b>201</b> 등록 완료</span><span><b>401</b> 인증 실패</span><span><b>403</b> 매니저가 아님</span><span><b>404</b> 없는 아이돌</span><span><b>409</b> 같은 아이돌의 같은 시각 일정이 있음</span><span><b>422</b> 시각 형식이 틀림</span></div>
+      </article>
+    </section>
+
+    <section id="design">
+      <h2>설계 이유와 검토할 점</h2>
+      <div class="reason"><strong>라우터 묶음 추천</strong><br>아이돌·일정 조회, 인증, 팬 커뮤니티, 매니저 기능으로 나눴습니다. 첫 화면에서 아이돌을 고른 뒤 해당 아이돌의 게시판으로 들어가므로 공용 게시판이나 @호출은 필요하지 않습니다. 라우터 네 개가 각각 API 파일 하나가 되는 구성입니다.</div>
+      <div class="cols">
+        <div class="card"><h3>경로 값</h3><p><code>/idols/4</code>처럼 특정 아이돌이나 게시글 하나를 고릅니다.</p></div>
+        <div class="card"><h3>쿼리 값</h3><p><code>/idols/4/schedules?month=2027-01</code>처럼 일정 목록을 월로 거릅니다. 월은 선택 사항으로 두어 생략하면 전체 일정을 봅니다.</p></div>
+      </div>
+      <div class="card"><h3>다른 방법과 비교</h3><ul>
+        <li><strong>기능별 네 묶음 (추천):</strong> 조회·인증·팬 커뮤니티·매니저로 책임이 드러나고, 매니저 권한을 한 묶음으로 확인하기 쉽습니다.</li>
+        <li><strong>사용자 역할 기준 두 묶음:</strong> 공개/팬 기능과 매니저 기능으로 나누면 단순하지만, 인증 기능이 어느 쪽에도 자연스럽게 속하지 않습니다.</li>
+        <li><strong>기능마다 라우터:</strong> 더 잘게 나눌 수 있지만 이 기능 수에는 파일이 많아져 찾기 어렵습니다.</li>
+      </ul></div>
+      <div class="card"><h3>놓치기 쉬운 점</h3><ul>
+        <li>로그인 뒤 보호된 요청에는 <code>Authorization: Bearer {token}</code>을 보냅니다. 역할 확인은 서버에서도 해야 합니다.</li>
+        <li>비밀번호는 가입/로그인 요청에만 있고 어떤 응답에도 넣지 않습니다.</li>
+        <li>팬 게시글을 만들면 선택된 아이돌 AI가 댓글로 답하고, 팬 댓글에도 대댓글을 답합니다. 아이돌 프로필의 성격과 말투 설정을 사용합니다.</li>
+        <li>팬 글, 아이돌 댓글, 팬 댓글은 게시글과 아이돌 ID로 연결됩니다. 대댓글은 <code>parent_comment_id</code>로 부모 댓글을 가리킵니다.</li>
+        <li>메모는 팬 ID와 아이돌 ID별로 따로 저장합니다. 팬 글을 처리할 때 해당 팬과 아이돌의 메모만 불러와 답변에 활용하고, 메모 조회·삭제도 본인 것만 허용합니다.</li>
+        <li>아이돌 AI 댓글은 게시글당 최대 5개이며 첫 답글도 포함합니다. 팬 댓글은 제한에 도달한 뒤에도 저장됩니다.</li>
+        <li>아이돌이 보낸 사진은 댓글의 <code>photo_url</code>에 둡니다. 없으면 <code>null</code>이며, 게시글 사진 첨부나 좋아요 기능은 포함하지 않았습니다.</li>
+        <li>1:1 대화 흐름은 팬 게시글과 아이돌 댓글로 대체했습니다. POST 성공은 가입·게시글·댓글·일정 등록에서 201, 로그인과 목록 조회는 200으로 제안했습니다.</li>
+      </ul></div>
+      <div class="card"><h3>직접 검토해 주세요</h3><ul>
+        <li>아이돌 선택, 팬 게시글, 아이돌 AI 댓글, 팬 댓글·대댓글, 일정 관리가 들어갔나요?</li>
+        <li>같은 대상을 다루는 기능끼리 모였고 매니저 기능이 따로 있나요?</li>
+        <li>주소가 다루는 대상을 잘 나타내고 경로 값과 쿼리 값이 알맞나요?</li>
+        <li>응답에 화면에 필요한 값이 있고 비밀번호는 빠졌나요?</li>
+        <li>막아야 하는 요청마다 상태 코드가 있고 보호된 요청에 401이 있나요?</li>
+      </ul></div>
+    </section>
+  </main>
+</body>
+</html>
