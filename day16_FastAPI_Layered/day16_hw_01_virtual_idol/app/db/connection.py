@@ -1,0 +1,94 @@
+import json
+import sqlite3
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATABASE_PATH = PROJECT_ROOT / "idol.db"
+DATA_PATH = PROJECT_ROOT / "data"
+
+
+def connect_db() -> sqlite3.Connection:
+    connection = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def initialize_database() -> None:
+    connection = connect_db()
+    try:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS idols (
+                idol_number INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                image TEXT NOT NULL,
+                age INTEGER NOT NULL,
+                personality TEXT NOT NULL,
+                speaking_style TEXT NOT NULL,
+                world TEXT NOT NULL,
+                look TEXT NOT NULL,
+                likes TEXT NOT NULL,
+                catchphrase TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS schedules (
+                schedule_number INTEGER PRIMARY KEY,
+                idol_number INTEGER NOT NULL REFERENCES idols(idol_number),
+                title TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                starts_at TEXT NOT NULL,
+                UNIQUE (idol_number, starts_at)
+            );
+            """
+        )
+
+        if connection.execute("SELECT COUNT(*) FROM idols").fetchone()[0] == 0:
+            idols = json.loads((DATA_PATH / "idols.json").read_text(encoding="utf-8"))
+            connection.executemany(
+                """
+                INSERT INTO idols (
+                    idol_number, name, image, age, personality, speaking_style,
+                    world, look, likes, catchphrase
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        idol["idol_number"],
+                        idol["name"],
+                        idol["image"],
+                        idol["age"],
+                        idol["personality"],
+                        idol["speaking_style"],
+                        idol["world"],
+                        idol["look"],
+                        json.dumps(idol["likes"], ensure_ascii=False),
+                        idol["catchphrase"],
+                    )
+                    for idol in idols
+                ],
+            )
+
+        if connection.execute("SELECT COUNT(*) FROM schedules").fetchone()[0] == 0:
+            schedules = json.loads((DATA_PATH / "schedules.json").read_text(encoding="utf-8"))
+            connection.executemany(
+                """
+                INSERT INTO schedules (
+                    schedule_number, idol_number, title, kind, starts_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        schedule["schedule_number"],
+                        schedule["idol_number"],
+                        schedule["title"],
+                        schedule["kind"],
+                        schedule["starts_at"],
+                    )
+                    for schedule in schedules
+                ],
+            )
+
+        connection.commit()
+    finally:
+        connection.close()
