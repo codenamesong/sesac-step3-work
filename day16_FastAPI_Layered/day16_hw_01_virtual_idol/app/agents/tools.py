@@ -85,15 +85,18 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
     with connect_db() as connection:
         count = comment_db.count_daily_photos(connection, context.user_id, day)
     if count >= 3:
+        context.photo_status = "daily_limit"
         logging.info("send_photo daily_limit user_id=%s", context.user_id)
         return "오늘 사진 세 장을 모두 보냈습니다. 팬에게 내일 다시 부탁해 달라고 알려 주세요."
 
     forbidden = ("노출", "나체", "누드", "속옷", "성적", "선정", "nude", "naked", "lingerie", "sexual")
     if any(word in scene.lower() for word in forbidden):
+        context.photo_status = "forbidden"
         return "그 장면은 만들 수 없습니다. 말투를 지키며 거절해 주세요."
 
     codex = find_codex_cli()
     if codex is None:
+        context.photo_status = "unavailable"
         logging.error("send_photo codex CLI unavailable")
         return "사진을 지금 만들 수 없습니다. 팬에게 잠시 후 다시 부탁해 달라고 알려 주세요."
 
@@ -115,9 +118,11 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
             encoding="utf-8", errors="replace", timeout=180, cwd=PROJECT_ROOT,
         )
     except (subprocess.TimeoutExpired, OSError):
+        context.photo_status = "unavailable"
         logging.exception("send_photo generation failed")
         return "사진을 지금 만들 수 없습니다. 팬에게 잠시 후 다시 부탁해 달라고 알려 주세요."
     if result.returncode != 0:
+        context.photo_status = "unavailable"
         logging.error(
             "send_photo CLI exited with code %s: %s",
             result.returncode, " ".join(result.stderr.split())[-300:],
@@ -134,10 +139,12 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
             thread_id = event.get("thread_id")
             break
     if not thread_id:
+        context.photo_status = "unavailable"
         return "사진을 지금 만들 수 없습니다. 팬에게 잠시 후 다시 부탁해 달라고 알려 주세요."
     generated = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "generated_images" / thread_id
     images = sorted(generated.glob("*.png"), key=lambda path: path.stat().st_mtime)
     if not images:
+        context.photo_status = "unavailable"
         last_answer = ""
         for line in result.stdout.splitlines():
             try:
@@ -155,5 +162,6 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
     filename = f"{secrets.token_urlsafe(24)}.png"
     shutil.copyfile(images[-1], PHOTO_DIRECTORY / filename)
     context.photo_url = f"/photos/{filename}"
+    context.photo_status = "sent"
     logging.info("send_photo idol_id=%s user_id=%s", context.idol_id, context.user_id)
     return "사진을 만들었습니다. 사진 주소는 별도 값으로 전달되므로 답글 본문에 쓰지 마세요."

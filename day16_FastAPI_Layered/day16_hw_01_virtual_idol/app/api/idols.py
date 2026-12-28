@@ -51,6 +51,7 @@ class IdolCommentSummary(BaseModel):
 class PostSummary(BaseModel):
     post_id: int
     idol_id: int
+    author_user_id: int
     author_nickname: str
     content: str
     created_at: str

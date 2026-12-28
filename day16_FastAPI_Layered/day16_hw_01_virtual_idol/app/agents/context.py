@@ -9,3 +9,4 @@ class IdolContext:
     nickname: str
     memories: list[str]
     photo_url: str | None = None
+    photo_status: str | None = None

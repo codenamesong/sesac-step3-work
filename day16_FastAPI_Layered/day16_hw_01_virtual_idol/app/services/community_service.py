@@ -1,5 +1,6 @@
 import sqlite3
 from datetime import datetime
+from threading import Lock
 from zoneinfo import ZoneInfo
 
 from app.agents.idol_agent import IdolContext, make_reply
@@ -9,6 +10,15 @@ from app.db import memories as memory_db
 from app.db import posts as post_db
 
 KOREA = ZoneInfo("Asia/Seoul")
+_user_locks: dict[int, Lock] = {}
+_locks_guard = Lock()
+
+
+def user_lock(user_id: int) -> Lock:
+    with _locks_guard:
+        if user_id not in _user_locks:
+            _user_locks[user_id] = Lock()
+        return _user_locks[user_id]
 
 
 class IdolNotFoundError(Exception):
@@ -44,6 +54,7 @@ def list_posts(connection: sqlite3.Connection, idol_id: int) -> list[dict]:
         {
             "post_id": row["post_id"],
             "idol_id": row["idol_id"],
+            "author_user_id": row["author_user_id"],
             "author_nickname": row["author_nickname"],
             "content": row["content"],
             "created_at": row["created_at"],
@@ -57,7 +68,22 @@ def list_posts(connection: sqlite3.Connection, idol_id: int) -> list[dict]:
     ]
 
 
+def delete_post(connection: sqlite3.Connection, post_id: int, user_id: int) -> None:
+    post = post_db.get_post(connection, post_id)
+    if post is None or post["user_id"] != user_id:
+        raise PostNotFoundError
+    with connection:
+        post_db.delete_post(connection, post_id)
+
+
 def create_post(
+    connection: sqlite3.Connection, idol_id: int, user: dict, content: str, agent,
+) -> dict:
+    with user_lock(user["user_id"]):
+        return _create_post(connection, idol_id, user, content, agent)
+
+
+def _create_post(
     connection: sqlite3.Connection, idol_id: int, user: dict, content: str, agent,
 ) -> dict:
     context = idol_context(connection, idol_id, user)
@@ -96,6 +122,14 @@ def create_comment(
     connection: sqlite3.Connection, post_id: int, user: dict,
     content: str, parent_comment_id: int | None, agent,
 ) -> dict:
+    with user_lock(user["user_id"]):
+        return _create_comment(connection, post_id, user, content, parent_comment_id, agent)
+
+
+def _create_comment(
+    connection: sqlite3.Connection, post_id: int, user: dict,
+    content: str, parent_comment_id: int | None, agent,
+) -> dict:
     post = post_db.get_post(connection, post_id)
     if post is None:
         raise PostNotFoundError
@@ -111,7 +145,8 @@ def create_comment(
         context = idol_context(connection, post["idol_id"], user)
         reply = make_reply(
             agent, context,
-            f"게시글: {post['content']}\n팬 {user['nickname']}의 댓글: {content}",
+            f"게시글 맥락: {post['content']}\n이번에 답할 팬 {user['nickname']}의 댓글: {content}",
+            photo_request_text=content,
         )
         if not reply:
             raise RuntimeError("아이돌 답글이 비어 있습니다")

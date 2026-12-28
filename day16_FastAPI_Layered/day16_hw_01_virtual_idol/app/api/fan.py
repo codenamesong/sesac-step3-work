@@ -47,6 +47,19 @@ def create_post(
         raise HTTPException(status_code=404, detail="아이돌을 찾을 수 없습니다") from error
 
 
+@router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_post(
+    post_id: int,
+    user: dict = Depends(require_fan),
+    connection: sqlite3.Connection = Depends(get_db),
+):
+    try:
+        community_service.delete_post(connection, post_id, user["user_id"])
+    except community_service.PostNotFoundError as error:
+        raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다") from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 class MemoryResponse(BaseModel):
     memory_id: int
     content: str

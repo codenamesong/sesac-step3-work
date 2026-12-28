@@ -4,7 +4,8 @@ import sqlite3
 def list_posts(connection: sqlite3.Connection, idol_id: int) -> list[sqlite3.Row]:
     return connection.execute(
         """
-        SELECT p.post_id, p.idol_number AS idol_id, u.nickname AS author_nickname,
+        SELECT p.post_id, p.idol_number AS idol_id, p.user_id AS author_user_id,
+               u.nickname AS author_nickname,
                p.content, p.created_at, c.comment_id, c.content AS idol_content,
                c.photo_url
         FROM posts AS p
@@ -42,3 +43,8 @@ def create_post(
         "INSERT INTO posts (idol_number, user_id, content, created_at) VALUES (?, ?, ?, ?)",
         (idol_id, user_id, content, created_at),
     ).lastrowid
+
+
+def delete_post(connection: sqlite3.Connection, post_id: int) -> None:
+    connection.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
+    connection.execute("DELETE FROM posts WHERE post_id = ?", (post_id,))
