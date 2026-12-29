@@ -260,3 +260,33 @@ REST Client 는 응답이 끝난 뒤 이벤트를 한꺼번에 보여 줍니다.
 - [v] 이벤트를 고르는 코드는 `app/services/` 에, SSE 로 보내는 코드는 `app/api/` 에 있습니다
 - [v] 안내 화면과 사진이 보이는 화면의 캡처가 `outputs/` 에 있습니다
 - [v] `.env`, `idol.db`, `photos/` 를 GitHub 저장소에 올리지 않았습니다
+
+## Next.js 화면 (`web/`)
+
+과제 제출용 Streamlit 화면(`front/`)은 그대로 두고, 같은 기능을 Next.js(App Router, TypeScript)로 한 번 더 만들었습니다. `app/` 의 API 는 바꾸지 않았습니다.
+
+실행 (터미널 두 개, Node.js 필요):
+
+```powershell
+uv run uvicorn app.main:app
+```
+
+```powershell
+cd web; npm install; npm run build; npm run start
+```
+
+주소는 http://localhost:3000 입니다. API 주소가 다르면 `IDOL_API_URL` 환경 변수로 바꿉니다.
+
+| 위치 | 하는 일 |
+|---|---|
+| `web/app/api/[...path]/route.ts` | 브라우저의 `/api/*` 요청을 FastAPI 로 전달 |
+| `web/lib/api.ts` | 요청, 로그인 쿠키(24시간), SSE 이벤트 읽기 |
+| `web/components/Composer.tsx` | 게시글을 올리고 댓글을 실시간으로 표시 |
+| `web/app/` | 로그인, 아이돌 선택, 게시글, 상세, 매니저 화면 |
+
+- `next.config` 의 rewrites 대신 Route Handler 를 썼습니다. rewrites 는 기본 30초에서 끊겨 사진을 그리는 요청(1분 안팎)에 맞지 않습니다.
+- `EventSource` 는 POST 와 인증 헤더를 쓸 수 없어 `fetch` 로 응답을 읽습니다.
+- 확인(가짜 사진 도구, 45초 대기): 일정·거절·사진 게시글, 댓글 사진, 대댓글, 두 팬 동시 사용, 새로고침 뒤 로그인 유지, 게시물·메모 삭제, 일정 등록과 겹침 안내, 오류 안내, 375px 화면.
+
+캡처: [게시글](outputs/next-feed.png) · [상세](outputs/next-detail.png) · [매니저](outputs/next-manager.png) · [모바일](outputs/next-mobile.png) · [오류](outputs/next-error.png)
+
