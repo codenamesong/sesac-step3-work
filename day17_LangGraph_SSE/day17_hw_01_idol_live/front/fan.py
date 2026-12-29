@@ -105,9 +105,24 @@ def write_post(idol_id, idol, content):
     status = st.status(f"{idol['name']}이(가) 댓글을 쓰고 있어요")
     comment = st.empty()
     text = ""
-    for event, data in stream_events(
-        f"/fan/idols/{idol_id}/posts/stream", token=token, json={"content": content},
-    ):
+
+    def failed(message):
+        status.update(label="댓글을 받지 못했어요", state="error")
+        comment.empty()
+        st.error(message)
+
+    def events():
+        try:
+            yield from stream_events(
+                f"/fan/idols/{idol_id}/posts/stream", token=token, json={"content": content},
+            )
+        except APIError as error:
+            yield "error", {"message": str(error)}
+
+    for event, data in events():
+        if event == "error":
+            failed(data["message"])
+            return None
         if event == "status":
             text = ""
             comment.empty()
@@ -213,9 +228,10 @@ try:
                             st.warning("내용을 입력해 주세요.")
                         else:
                             created = write_post(selected_id, idol, content)
-                            st.session_state.selected_post_id = created["post_id"]
-                            st.session_state.show_older_posts = False
-                            st.rerun()
+                            if created is not None:
+                                st.session_state.selected_post_id = created["post_id"]
+                                st.session_state.show_older_posts = False
+                                st.rerun()
                 st.markdown(
                     f'<div class="feed-title">팬 게시글 <span>{len(posts)}</span></div>',
                     unsafe_allow_html=True,

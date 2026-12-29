@@ -6,6 +6,7 @@ from pydantic import BaseModel
 import sqlite3
 
 from app.agents.idol_agent import get_idol_agent
+from app.agents.idol_graph import get_reply_graph
 from app.core.dependencies import get_db, require_fan
 from app.services import community_service, memory_service
 
@@ -71,10 +72,10 @@ async def stream_post(
     user: dict = Depends(require_fan),
     content: str = Depends(check_stream_request),
     connection: sqlite3.Connection = Depends(get_db),
-    agent=Depends(get_idol_agent, scope="lifespan"),
+    graph=Depends(get_reply_graph, scope="lifespan"),
 ) -> AsyncIterable[ServerSentEvent]:
     async for event, data in community_service.stream_post(
-        connection, idol_id, user, content, agent,
+        connection, idol_id, user, content, graph,
     ):
         yield ServerSentEvent(event=event, data=data)
 

@@ -54,7 +54,7 @@ def stream_events(path: str, *, token: str, json: dict, timeout: float = 240):
                         event = line.removeprefix("event:").strip()
                     elif line.startswith("data:"):
                         yield event, jsonlib.loads(line.removeprefix("data:"))
-                        if event == "done":
+                        if event in ("done", "error"):
                             return
     except httpx.HTTPError as error:
         raise APIError("연결이 끊겼습니다. 게시글 목록을 확인한 뒤 다시 시도해 주세요") from error

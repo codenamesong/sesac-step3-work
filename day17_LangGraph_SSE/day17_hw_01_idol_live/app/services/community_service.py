@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+import logging
 import sqlite3
 from datetime import datetime
 from threading import Lock
@@ -12,6 +13,7 @@ from app.db import memories as memory_db
 from app.db import posts as post_db
 
 KOREA = ZoneInfo("Asia/Seoul")
+ERROR_MESSAGE = "지금은 댓글을 만들 수 없어요. 잠시 후 다시 올려 주세요."
 TOOL_MESSAGES = {
     "find_schedule": "일정을 찾고 있습니다",
     "remember_fan": "이야기를 기억하고 있습니다",
@@ -132,7 +134,7 @@ def _save_post(
 
 
 async def stream_post(
-    connection: sqlite3.Connection, idol_id: int, user: dict, content: str, agent,
+    connection: sqlite3.Connection, idol_id: int, user: dict, content: str, graph,
 ) -> AsyncIterator[tuple[str, dict]]:
     """게시글 작성과 같은 일을 하면서 팬에게 보낼 (이벤트 이름, 내용)을 차례로 돌려줍니다."""
     lock = user_lock(user["user_id"])
@@ -142,15 +144,22 @@ async def stream_post(
     try:
         context = idol_context(connection, idol_id, user)
         reply = ""
-        async for mode, data in agent.astream(
+        refused = False
+        # 에이전트가 그래프 안의 하위 그래프라서 subgraphs=True 여야 글 조각이 나옵니다.
+        async for _, mode, data in graph.astream(
             {"messages": [{"role": "user", "content": content}]},
-            context=context, stream_mode=["messages", "updates"],
+            context=context, stream_mode=["messages", "updates"], subgraphs=True,
         ):
             if mode == "messages":
                 chunk, metadata = data
                 # 도구가 돌려준 글은 빼고 모델이 쓴 글만 보냅니다.
                 if metadata.get("langgraph_node") == "model" and chunk.text:
                     yield "text", {"text": str(chunk.text)}
+                continue
+            if "refuse" in data:
+                reply = data["refuse"]["messages"][-1].text
+                refused = True
+                yield "text", {"text": str(reply)}
                 continue
             for message in (data.get("model") or {}).get("messages", []):
                 reply = str(message.text).strip()
@@ -159,8 +168,14 @@ async def stream_post(
                     if call["name"] in TOOL_MESSAGES:
                         yield "status", {"tool": call["name"],
                                          "message": TOOL_MESSAGES[call["name"]]}
-        reply = finish_reply(context, reply, content) if reply else ""
-        yield "done", _save_post(connection, context, user, content, reply)
+        # 정해 둔 거절 말은 사진 실패 안내로 바꾸지 않고 그대로 저장합니다.
+        if reply and not refused:
+            reply = finish_reply(context, reply, content)
+        yield "done", _save_post(connection, context, user, content, str(reply))
+    except Exception:
+        # 이미 200 을 보낸 뒤라 상태 코드 대신 이벤트로 알립니다. 원인은 로그에만 남깁니다.
+        logging.exception("stream_post failed idol_id=%s user_id=%s", idol_id, user["user_id"])
+        yield "error", {"message": ERROR_MESSAGE}
     finally:
         lock.release()
 

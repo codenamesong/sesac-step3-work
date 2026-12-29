@@ -13,5 +13,6 @@ def find_env_file() -> Path | None:
 
 class Settings(BaseSettings):
     upstage_api_key: str
+    timely_api_key: str | None = None
 
     model_config = SettingsConfigDict(env_file=find_env_file(), extra="ignore")
