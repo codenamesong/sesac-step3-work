@@ -186,6 +186,32 @@ def list_comments(connection: sqlite3.Connection, post_id: int) -> list[dict]:
     return [dict(row) for row in comment_db.list_comments(connection, post_id)]
 
 
+def comment_prompt(post, thread: list[dict], nickname: str, content: str) -> str:
+    """지난 대화와 지금 답할 댓글을 나눠 적습니다. 섞어 주면 모델이 게시글의 부탁에 또 답합니다."""
+    history = [f"{post['author_nickname']}의 게시글: {post['content']}"]
+    history += [f"{comment['author_name']}의 댓글: {comment['content']}" for comment in thread]
+    return (
+        "<지난 대화> 이미 답한 내용입니다.\n" + "\n".join(history) + "\n</지난 대화>\n\n"
+        f"<지금 답할 댓글> {nickname}: {content} </지금 답할 댓글>\n\n"
+        "지금 답할 댓글에만 답하세요. 지난 대화의 주제는 지금 댓글이 그 이야기를 "
+        "이어 갈 때만 말하고, 새로운 이야기라면 꺼내지 마세요."
+    )
+
+
+def comment_thread(comments: list[dict], parent_comment_id: int | None) -> list[dict]:
+    """게시글에 처음 단 아이돌 댓글과, 지금 댓글이 답하는 댓글 줄기를 오래된 순서로 고릅니다."""
+    by_id = {comment["comment_id"]: comment for comment in comments}
+    chain = []
+    while parent_comment_id in by_id:
+        chain.append(by_id[parent_comment_id])
+        parent_comment_id = by_id[parent_comment_id]["parent_comment_id"]
+    first = next((c for c in comments
+                  if c["author_type"] == "idol" and c["parent_comment_id"] is None), None)
+    if first is not None and first not in chain:
+        chain.append(first)
+    return chain[::-1]
+
+
 def create_comment(
     connection: sqlite3.Connection, post_id: int, user: dict,
     content: str, parent_comment_id: int | None, agent,
@@ -211,9 +237,11 @@ def _create_comment(
     reply = None
     if count < 5:
         context = idol_context(connection, post["idol_id"], user)
+        comments = list_comments(connection, post_id)
         reply = make_reply(
             agent, context,
-            f"게시글 맥락: {post['content']}\n이번에 답할 팬 {user['nickname']}의 댓글: {content}",
+            comment_prompt(post, comment_thread(comments, parent_comment_id),
+                           user["nickname"], content),
             photo_request_text=content,
         )
         if not reply:
